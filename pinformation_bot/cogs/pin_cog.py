@@ -1,5 +1,5 @@
 import logging
-from asyncio import Task, create_task, gather
+from asyncio import Task, create_task, gather, to_thread
 from collections.abc import Coroutine
 from datetime import UTC, datetime, timedelta
 from textwrap import dedent
@@ -334,11 +334,17 @@ class PinCog(commands.Cog, name="Pin"):
             log.exception(f"Failed to update pin message in channel {channel_name}:")
 
     async def _db_update(self, pin: PinUnion) -> None:
-        self.bot.database.add_or_update_pin(pin)
+        await to_thread(self.bot.database.add_or_update_pin, pin)
 
     async def _restart_single_pin(self, pin: PinUnion) -> None:
         try:
             channel = cast(TextChannel, await self.bot.fetch_channel(pin.channel_id))
+
+            # Don't resend if last_message is still pinformation
+            if pin.last_message and channel.last_message_id == pin.last_message:
+                log.info(f"Pin {pin.last_message} is already the last message in #{channel.name}. Skipping resend.")
+                self.bot.pins[pin.channel_id] = pin
+                return
 
             if pin.last_message:
                 try:
