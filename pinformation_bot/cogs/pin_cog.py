@@ -33,7 +33,9 @@ class PinCog(commands.Cog, name="Pin"):
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):
-        if message.author.bot or message.content.startswith(self.bot.config.prefix):
+        if (message.author.bot and not message.flags.is_crossposted) or message.content.startswith(
+            self.bot.config.prefix
+        ):
             return
         channel_id = message.channel.id
 
